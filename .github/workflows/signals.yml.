@@ -1,0 +1,40 @@
+name: signals
+
+on:
+  schedule:
+    - cron: "2,17,32,47 * * * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Type 1 to send a test message only"
+        default: "0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: signals
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run bot
+        env:
+          TWELVEDATA_KEY: ${{ secrets.TWELVEDATA_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ACCOUNT_EQUITY: ${{ vars.ACCOUNT_EQUITY }}
+          BTC_CONTRACT: ${{ vars.BTC_CONTRACT }}
+          TEST_MODE: ${{ github.event.inputs.test }}
+        run: python3 signal_bot.py
+
+      - name: Save state
+        run: |
+          git config user.name "signal-bot"
+          git config user.email "signal-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "update state" && git push)
