@@ -1,17 +1,6 @@
 #!/usr/bin/env python3
-"""
-SMC SIGNAL bot (alert mode) - v2
-
-Two modes (set MODES in GitHub variables; default "swing,intraday"):
-  swing    - 4-hour candles, sweeps of the PREVIOUS WEEK high/low, trades held for days
-  intraday - 15-minute candles, sweeps of the PREVIOUS DAY high/low, closed same day
-
-When a setup is found it is scored, optionally reviewed by an AI model, and sent to
-Telegram with entry, stop, targets and lot size. You place the trade by hand.
-Once a day (about 06:00 UTC) it also sends a short status so you know it is alive.
-
-All numbers are starting values, not tuned results. Standard library only.
-"""
+"""SMC SIGNAL bot (alert mode) v2: swing (4h, previous-week levels) + intraday (15m, previous-day levels).
+Sends Telegram alerts; you place trades by hand. Standard library only."""
 import csv
 import json
 import math
@@ -488,71 +477,4 @@ def process(mode, symbol, cfg, key, state, events, news_ok, now, token, chat, di
     if news_ok and news_near(events, name, now):
         print(name, mode, "high-impact news nearby, skipped")
         return
-    base = sig["score"]
-    if news_ok:
-        sig["score"] += 5
-    ai = ai_review(name, mode, sig, bars, events, now)
-    if ai:
-        sig["score"] += ai[0]
-    sig["score"] = min(sig["score"], SCORE_CAP)
-    if sig["score"] < MIN_SCORE:
-        print(name, mode, "score %d (checklist %d) below %d, skipped" % (sig["score"], base, MIN_SCORE))
-        return
-    risk_pct = RISK_APLUS if sig["score"] >= APLUS_SCORE else RISK_NORMAL
-    lots, risk_usd = lot_size(name, cfg["contract"], sig["entry"], sig["stop"], risk_pct)
-    if lots is None:
-        msg = ("ℹ️ %s %s setup found on %s (score %d) but skipped: the stop is too wide for a $%.0f account "
-               "- even 0.01 lot would risk about $%.0f." % (sig["side"], mode.upper(), name, sig["score"], EQUITY, risk_usd))
-        tg(token, chat, msg)
-        sent.append(name)
-        return
-    tg(token, chat, build_message(name, cfg["dp"], mode, sig, lots, risk_usd, risk_pct, news_ok, ai))
-    sent.append(name)
-    log_signal(now, name, mode, sig, lots, risk_pct)
-    print(name, mode, "signal sent", sig["side"], sig["score"])
-
-
-def main():
-    token = os.environ["TELEGRAM_TOKEN"]
-    chat = os.environ["TELEGRAM_CHAT_ID"]
-    if os.environ.get("TEST_MODE") == "1":
-        tg(token, chat, "✅ Signal bot is connected. Alerts will appear here.")
-        print("test message sent")
-        return
-    key = os.environ["TWELVEDATA_KEY"]
-
-    state = load_state()
-    now = datetime.now(timezone.utc)
-    today = now.strftime("%Y-%m-%d")
-    wk = "%d-W%02d" % (now + timedelta(hours=2)).isocalendar()[:2]
-    if state.get("day") != today:
-        state["day"], state["sent_today"] = today, []
-    if state.get("week") != wk:
-        state["week"], state["sent_week"] = wk, []
-    events = load_news(state)
-    news_ok = events is not None
-    digest = []
-
-    for mode in MODES:
-        if mode == "swing" and not (now.hour % 2 == 0 and now.minute < 30):
-            print("swing: next check at the next even UTC hour")
-            continue
-        for symbol, cfg in SYMBOLS.items():
-            try:
-                process(mode, symbol, cfg, key, state, events, news_ok, now, token, chat, digest)
-            except Exception as ex:                          # one bad market must not stop the rest
-                print(cfg["name"], mode, "error:", ex)
-
-    if now.hour == 6 and now.minute < 25 and state.get("digest") != today and digest:
-        try:
-            text = "🗒 Daily status (%s UTC) - no action needed\n\n" % now.strftime("%a %d %b %H:%M")
-            text += "\n\n".join(digest)
-            tg(token, chat, text[:3900])
-            state["digest"] = today
-        except Exception as ex:
-            print("status message failed:", ex)
-    save_state(state)
-
-
-if __name__ == "__main__":
-    main()
+    base = sig["score"
